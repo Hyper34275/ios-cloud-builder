@@ -16,8 +16,8 @@ type fakeRuns struct {
 
 func (f *fakeRuns) run() *github.WorkflowRun {
 	conclusion := "success"
-	for _, job := range f.attempts[f.current] {
-		if job.Conclusion == "failure" {
+	for i := range f.attempts[f.current] {
+		if f.attempts[f.current][i].Conclusion == "failure" {
 			conclusion = "failure"
 		}
 	}
