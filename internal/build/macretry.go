@@ -69,7 +69,9 @@ func stoppedWithoutMac(jobs []github.Job) bool {
 		job := &jobs[i]
 		switch job.Conclusion {
 		case "success", "skipped":
-		case "failure":
+		// GitHub closes a job no machine took with either of these. A run the
+		// user cancels ends as cancelled itself and never gets here.
+		case "failure", "cancelled":
 			if job.RunnerName != "" || len(job.Steps) > 0 || job.CompletedAt.Sub(job.StartedAt) < refusedWithin {
 				return false
 			}

@@ -17,7 +17,8 @@ type fakeRuns struct {
 func (f *fakeRuns) run() *github.WorkflowRun {
 	conclusion := "success"
 	for i := range f.attempts[f.current] {
-		if f.attempts[f.current][i].Conclusion == "failure" {
+		// GitHub calls a run with a job it closed itself failed.
+		if c := f.attempts[f.current][i].Conclusion; c == "failure" || c == "cancelled" {
 			conclusion = "failure"
 		}
 	}
@@ -42,6 +43,7 @@ func TestWaitForRunAsksAgainOnlyWhenNoMachineTookTheJob(t *testing.T) {
 	macRetryDelay = time.Millisecond
 	start := time.Now()
 	starved := github.Job{Conclusion: "failure", StartedAt: start, CompletedAt: start.Add(15 * time.Minute)}
+	cancelled := github.Job{Conclusion: "cancelled", StartedAt: start, CompletedAt: start.Add(15 * time.Minute)}
 	refused := github.Job{Conclusion: "failure", StartedAt: start, CompletedAt: start.Add(2 * time.Second)}
 	ran := github.Job{Conclusion: "failure", RunnerName: "mac", StartedAt: start, CompletedAt: start.Add(15 * time.Minute)}
 	passed := github.Job{Conclusion: "success", RunnerName: "mac"}
@@ -53,6 +55,7 @@ func TestWaitForRunAsksAgainOnlyWhenNoMachineTookTheJob(t *testing.T) {
 	}{
 		"free Mac on the third attempt": {[][]github.Job{{starved, skipped}, {starved, skipped}, {passed, passed}}, 3, "success"},
 		"starved signing job":           {[][]github.Job{{passed, starved}, {passed, passed}}, 2, "success"},
+		"closed by GitHub as cancelled": {[][]github.Job{{cancelled, skipped}, {passed}}, 2, "success"},
 		"real build failure":            {[][]github.Job{{ran, skipped}, {passed}}, 1, "failure"},
 		"refused by GitHub":             {[][]github.Job{{refused}, {passed}}, 1, "failure"},
 	} {
