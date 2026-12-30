@@ -212,6 +212,9 @@ func buildUnsigned(ctx context.Context, options *BuildOptions, privateLog io.Wri
 			return err
 		}
 		appPath, err = findApp(filepath.Join(flutterRoot, "build", "ios", "iphoneos"))
+		if err == nil {
+			recordFlutterEntitlements(run, iosRoot, sourceRoot, options.Configuration, appPath)
+		}
 	} else {
 		if options.Framework == FrameworkKMP {
 			if err := makeGradleWrapperExecutable(sourceRoot); err != nil {
@@ -264,6 +267,13 @@ func buildUnsigned(ctx context.Context, options *BuildOptions, privateLog io.Wri
 			return err
 		}
 		appPath, err = findApp(filepath.Join(derivedData, "Build", "Products", options.Configuration+"-iphoneos"))
+		if err == nil && !copyEntitlementsRequest(derivedData, appPath, options.Configuration, privateLog) {
+			container := []string{"-project", project}
+			if workspace != "" {
+				container = []string{"-workspace", workspace}
+			}
+			recordEntitlementsFromSettings(run, iosRoot, sourceRoot, container, scheme, options.Configuration, appPath)
+		}
 	}
 	if err != nil {
 		return err

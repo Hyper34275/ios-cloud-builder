@@ -135,6 +135,9 @@ func detect(args []string) error {
 		return fmt.Errorf("framework detection failed")
 	}
 	fmt.Printf("framework=%s\n", framework)
+	if framework == runner.FrameworkFlutter {
+		fmt.Printf("flutter_version=%s\n", runner.PinnedFlutterVersion(source, iosPath))
+	}
 	return nil
 }
 
