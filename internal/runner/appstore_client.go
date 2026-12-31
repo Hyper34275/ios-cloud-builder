@@ -34,7 +34,10 @@ type ascResource struct {
 }
 
 type ascListResponse struct {
-	Data []ascResource `json:"data"`
+	Data  []ascResource `json:"data"`
+	Links struct {
+		Next string `json:"next"`
+	} `json:"links"`
 }
 
 type ascSingleResponse struct {

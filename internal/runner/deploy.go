@@ -247,11 +247,9 @@ func deployTestFlight(ctx context.Context, options *TestFlightOptions, credentia
 	if err != nil {
 		return err
 	}
+	associatedDomains := takeAssociatedDomainsRequest(appPath, privateLog)
 	embedded, err := discoverEmbeddedBundles(appPath)
 	if err != nil {
-		return err
-	}
-	if err := setBundleBuildNumber(filepath.Join(appPath, "Info.plist"), options.BuildNumber); err != nil {
 		return err
 	}
 	if err := setExportComplianceIfUnset(filepath.Join(appPath, "Info.plist")); err != nil {
@@ -269,13 +267,41 @@ func deployTestFlight(ctx context.Context, options *TestFlightOptions, credentia
 	if err != nil {
 		return err
 	}
+
+	// A profile stashed in APPLE_PROVISIONING_PROFILE(S) is a manual, write-only
+	// secret that has to be re-uploaded whenever a project's bundle identifier
+	// changes. When an App Store Connect issuer ID is configured, discover or
+	// create a matching profile through the API instead, so a new bundle
+	// identifier never needs a person to touch these secrets by hand. The same
+	// client reads which build numbers are already taken.
+	var publisher *appStoreConnectClient
+	if credentials.issuerID != "" {
+		publisher, err = newAppStoreConnectClient(credentials.apiKeyID, credentials.issuerID, credentials.apiKey)
+		if err != nil {
+			return err
+		}
+	}
+	buildNumber := options.BuildNumber
+	if publisher != nil && shortVersion != "" {
+		free, numberErr := monotonicBuildNumber(ctx, publisher, bundleID, shortVersion, buildNumber)
+		if numberErr != nil {
+			// Apple still refuses a number that is taken, so nothing is at risk.
+			_, _ = fmt.Fprintf(privateLog, "Could not read the existing TestFlight builds: %v\n", numberErr)
+		} else {
+			buildNumber = free
+		}
+	}
+	_, _ = fmt.Fprintf(privateLog, "Using TestFlight build number %s.\n", buildNumber)
+	if err := setBundleBuildNumber(filepath.Join(appPath, "Info.plist"), buildNumber); err != nil {
+		return err
+	}
 	for _, bundle := range embedded {
 		// App Store Connect refuses an embedded bundle whose build number
 		// differs from its application's, and the application's was just
 		// replaced. A watch application and its extensions must also carry
 		// the companion application's marketing version.
 		infoPath := filepath.Join(bundle.path, "Info.plist")
-		if err := setBundleBuildNumber(infoPath, options.BuildNumber); err != nil {
+		if err := setBundleBuildNumber(infoPath, buildNumber); err != nil {
 			return err
 		}
 		if shortVersion != "" && isInsideWatchApp(embedded, bundle) {
@@ -338,19 +364,6 @@ func deployTestFlight(ctx context.Context, options *TestFlightOptions, credentia
 		return fmt.Errorf("distribution signing identity was not imported")
 	}
 	identityFingerprint, signingIdentity := identityMatch[1], identityMatch[2]
-
-	// A profile stashed in APPLE_PROVISIONING_PROFILE(S) is a manual, write-only
-	// secret that has to be re-uploaded whenever a project's bundle identifier
-	// changes. When an App Store Connect issuer ID is configured, discover or
-	// create a matching profile through the API instead, so a new bundle
-	// identifier never needs a person to touch these secrets by hand.
-	var publisher *appStoreConnectClient
-	if credentials.issuerID != "" {
-		publisher, err = newAppStoreConnectClient(credentials.apiKeyID, credentials.issuerID, credentials.apiKey)
-		if err != nil {
-			return err
-		}
-	}
 
 	parseCandidate := func(candidatePath string) (provisioningProfileCandidate, error) {
 		profileOutput, captureErr := run.capture(workRoot, "/usr/bin/security", "cms", "-D", "-i", candidatePath, "-k", keychainPath)
@@ -422,8 +435,9 @@ func deployTestFlight(ctx context.Context, options *TestFlightOptions, credentia
 	}
 
 	// Installs a bundle's selected profile, embeds it, and writes the
-	// entitlements it is signed with: exactly what the profile grants.
-	prepareBundle := func(bundlePath string, selected provisioningProfileCandidate, entitlementsPath string) error {
+	// entitlements it is signed with: what the profile grants, with Associated
+	// Domains narrowed to the hosts the project asked for.
+	prepareBundle := func(bundlePath string, selected provisioningProfileCandidate, entitlementsPath string, domains []string) error {
 		installedProfile := filepath.Join(privateHome, "Library", "MobileDevice", "Provisioning Profiles", selected.profile.UUID+".mobileprovision")
 		if err := copyPrivateFile(selected.path, installedProfile); err != nil {
 			return fmt.Errorf("install provisioning profile")
@@ -431,7 +445,7 @@ func deployTestFlight(ctx context.Context, options *TestFlightOptions, credentia
 		if err := copyPrivateFile(selected.path, filepath.Join(bundlePath, "embedded.mobileprovision")); err != nil {
 			return fmt.Errorf("embed provisioning profile")
 		}
-		entitlements, err := plist.Marshal(selected.profile.Entitlements, plist.XMLFormat)
+		entitlements, err := plist.Marshal(mergeAssociatedDomains(selected.profile.Entitlements, domains), plist.XMLFormat)
 		if err != nil || os.WriteFile(entitlementsPath, entitlements, 0600) != nil {
 			return fmt.Errorf("prepare signing entitlements")
 		}
@@ -443,7 +457,7 @@ func deployTestFlight(ctx context.Context, options *TestFlightOptions, credentia
 		return err
 	}
 	application := signingTarget{path: appPath, entitlementsPath: filepath.Join(secretsDir, "entitlements.plist")}
-	if err := prepareBundle(application.path, selected, application.entitlementsPath); err != nil {
+	if err := prepareBundle(application.path, selected, application.entitlementsPath, associatedDomains); err != nil {
 		return err
 	}
 	embeddedTargets := make([]signingTarget, 0, len(embedded))
@@ -456,7 +470,7 @@ func deployTestFlight(ctx context.Context, options *TestFlightOptions, credentia
 			path:             bundle.path,
 			entitlementsPath: filepath.Join(secretsDir, fmt.Sprintf("entitlements-embedded-%02d.plist", index)),
 		}
-		if err := prepareBundle(target.path, selected, target.entitlementsPath); err != nil {
+		if err := prepareBundle(target.path, selected, target.entitlementsPath, nil); err != nil {
 			return err
 		}
 		embeddedTargets = append(embeddedTargets, target)

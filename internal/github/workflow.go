@@ -92,6 +92,22 @@ func (c *Client) CancelWorkflowRun(ctx context.Context, owner, repo string, runI
 	return nil
 }
 
+// RerunFailedJobs starts a new attempt of a run's failed jobs, keeping the jobs
+// that succeeded.
+func (c *Client) RerunFailedJobs(ctx context.Context, owner, repo string, runID int64) error {
+	path := fmt.Sprintf("/repos/%s/%s/actions/runs/%d/rerun-failed-jobs", owner, repo, runID)
+	resp, err := c.request(ctx, http.MethodPost, path, nil)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("failed to rerun jobs (status %d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	return nil
+}
+
 // GetWorkflowRun retrieves a specific workflow run
 func (c *Client) GetWorkflowRun(ctx context.Context, owner, repo string, runID int64) (*WorkflowRun, error) {
 	path := fmt.Sprintf("/repos/%s/%s/actions/runs/%d", owner, repo, runID)
@@ -232,7 +248,8 @@ func (c *Client) RunningStep(ctx context.Context, owner, repo string, runID int6
 		return nil, 0, err
 	}
 
-	for _, job := range jobs {
+	for j := range jobs {
+		job := &jobs[j]
 		for i := range job.Steps {
 			if job.Steps[i].Status == "in_progress" {
 				return &job.Steps[i], len(job.Steps), nil

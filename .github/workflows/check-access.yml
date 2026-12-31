@@ -1,0 +1,32 @@
+name: Check source access
+
+# Answers in seconds, on Linux, whether the GitHub App may read a private
+# repository. A build finds that out only after it was given a Mac.
+on:
+  workflow_dispatch:
+    inputs:
+      source_owner:
+        description: Owner of the private source repository
+        required: true
+        type: string
+      source_repo:
+        description: Name of the private source repository
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The token is not used and is revoked when the job ends.
+      - name: Request a read-only token for exactly this repository
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ inputs.source_owner }}
+          repositories: ${{ inputs.source_repo }}
+          permission-contents: read

@@ -243,7 +243,7 @@ func (c *Coordinator) awaitCentralRun(ctx context.Context, remote, buildID strin
 	c.progress.Complete(PhaseWaitingStart, fmt.Sprintf("Workflow started (run #%d)", started.ID))
 
 	c.progress.Update(phase, running)
-	completed, err := c.github.PollForWorkflowCompletion(ctx, owner, repo, started.ID, timeout, func() {
+	completed, err := c.waitForRun(ctx, c.github, owner, repo, started.ID, timeout, phase, func() {
 		c.showCentralRunningStep(ctx, owner, repo, started.ID)
 	})
 	if err != nil {
