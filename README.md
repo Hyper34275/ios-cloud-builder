@@ -50,7 +50,7 @@ Local workstation (Linux/WSL/macOS; Windows through PowerShell/WSL):
 - A Git remote using an explicit `github.com` HTTPS or SSH URL
 - Builder CLI
 
-Builds use the stable `macos-15` runner image and test runs use `macos-26` by default; both select Xcode 26.3. A test run can opt in to the `xcode-27` image with `--image xcode-27`, and an unsigned build or TestFlight deployment can build with Xcode 27.1 (the iOS 27.1 SDK) with `--xcode 27.1`, see [Building with Xcode 27.1](#building-with-xcode-271). Windows test runs use `windows-2025`. No local Mac, Xcode, certificate, or provisioning profile is required for an unsigned central build. TestFlight deployment requires an Apple Distribution certificate, one or more App Store distribution provisioning profiles, and an App Store Connect API key.
+Builds use the stable `macos-26` runner image and test runs use `macos-26` by default; both select Xcode 26.3. A test run can opt in to the `xcode-27` image with `--image xcode-27`, and an unsigned build or TestFlight deployment can build with Xcode 27.1 (the iOS 27.1 SDK) with `--xcode 27.1`, see [Building with Xcode 27.1](#building-with-xcode-271). Windows test runs use `windows-2025`. No local Mac, Xcode, certificate, or provisioning profile is required for an unsigned central build. TestFlight deployment requires an Apple Distribution certificate, one or more App Store distribution provisioning profiles, and an App Store Connect API key.
 
 ## Install the CLI
 
@@ -268,7 +268,7 @@ Store Connect before uploading it.
 
 ### Building with Xcode 27.1
 
-By default builds use Xcode 26.3 on the `macos-15` image. `--xcode 27.1` (or `"buildXcode": "27.1"` under `ios` in `builder.json`; the flag wins) builds that one run with Xcode 27.1, and therefore the iOS 27.1 SDK, on GitHub's `xcode-27` image:
+By default builds use Xcode 26.3 on the `macos-26` image. `--xcode 27.1` (or `"buildXcode": "27.1"` under `ios` in `builder.json`; the flag wins) builds that one run with Xcode 27.1, and therefore the iOS 27.1 SDK, on GitHub's `xcode-27` image:
 
 ```bash
 builder ios deploy --xcode 27.1
@@ -345,7 +345,7 @@ By default a test run uses the `macos-26` image with Xcode 26.3. `--image xcode-
 builder ios test --image xcode-27
 ```
 
-The choice is a strict allowlist, `macos-26` or `xcode-27`, checked by the CLI, by the workflow's `test_image` choice input, and again by the trusted runner before any credential exists; the job's `runs-on` is one of those two literals, never an input's value. The paid `xcode-27-xlarge` and every other runner label are rejected. The default image is not sent at all, so the CLI keeps working against a builder workflow that predates the input; `--image xcode-27` needs a workflow that has it. Signing uses `macos-26`. Builds stay on `macos-15` unless `--xcode 27.1` moves the build step to the `xcode-27` image (see [Building with Xcode 27.1](#building-with-xcode-271)), and `builder windows test` has no image choice.
+The choice is a strict allowlist, `macos-26` or `xcode-27`, checked by the CLI, by the workflow's `test_image` choice input, and again by the trusted runner before any credential exists; the job's `runs-on` is one of those two literals, never an input's value. The paid `xcode-27-xlarge` and every other runner label are rejected. The default image is not sent at all, so the CLI keeps working against a builder workflow that predates the input; `--image xcode-27` needs a workflow that has it. Signing uses `macos-26`. Builds stay on `macos-26` unless `--xcode 27.1` moves the build step to the `xcode-27` image (see [Building with Xcode 27.1](#building-with-xcode-271)), and `builder windows test` has no image choice.
 
 The script is a file in the repository, named relative to the repository root with forward slashes, using only letters, digits, `.`, `_`, `+`, `-` and `/`, with no `..`, no `.git`, and no segment starting with `-`. Before snapshotting, the CLI checks that the file exists, stays inside the repository, and is not excluded by `.gitignore`. It then snapshots and dispatches like `ios build` (with `operation: test` and `test_script`), shows progress, downloads and decrypts the results, prints the report, and writes:
 

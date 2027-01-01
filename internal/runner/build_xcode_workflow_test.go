@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	buildRunsOn = "${{ inputs.build_xcode == '27.1' && 'xcode-27' || 'macos-15' }}"
+	buildRunsOn = "${{ inputs.build_xcode == '27.1' && 'xcode-27' || 'macos-26' }}"
 	selectBuild = "Select Xcode for the build"
 )
 

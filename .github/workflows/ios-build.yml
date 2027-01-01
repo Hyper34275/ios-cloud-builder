@@ -107,7 +107,7 @@ permissions:
 jobs:
   build:
     if: inputs.operation == 'build' || inputs.operation == 'testflight'
-    runs-on: ${{ inputs.build_xcode == '27.1' && 'xcode-27' || 'macos-15' }}
+    runs-on: ${{ inputs.build_xcode == '27.1' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 45
     outputs:
       build_number: ${{ steps.build-number.outputs.build_number }}
