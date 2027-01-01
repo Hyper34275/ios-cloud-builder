@@ -34,11 +34,11 @@ func TestCentralWorkflowBuildXcode(t *testing.T) {
 		t.Errorf("build job env = %v, want none: Xcode is selected by a step", build.Env)
 	}
 
-	// The protected signing job stays on the stable image and Xcode 26.3: it
+	// The protected signing job stays on the stable image and Xcode 26.6: it
 	// runs codesign, security and altool, none of which reads an SDK, and it is
 	// the job that holds the Apple credentials.
-	if deploy.RunsOn != "macos-15" || deploy.Env["DEVELOPER_DIR"] != "/Applications/Xcode_26.3.app/Contents/Developer" || len(deploy.Env) != 1 {
-		t.Errorf("sign-and-deploy runs-on %q env %v, want macos-15 and Xcode 26.3 only", deploy.RunsOn, deploy.Env)
+	if deploy.RunsOn != "macos-26" || deploy.Env["DEVELOPER_DIR"] != "/Applications/Xcode_26.6.app/Contents/Developer" || len(deploy.Env) != 1 {
+		t.Errorf("sign-and-deploy runs-on %q env %v, want macos-26 and Xcode 26.6 only", deploy.RunsOn, deploy.Env)
 	}
 	deployText := stepsText(t, deploy.Steps)
 	for _, forbidden := range []string{"build_xcode", "BUILD_XCODE", "xcode-27"} {

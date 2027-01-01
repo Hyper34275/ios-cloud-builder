@@ -567,7 +567,7 @@ uploads it directly to App Store Connect. No signed IPA is stored by GitHub.
 
 With --xcode 27.1 (or ios.buildXcode in builder.json) the build step runs on the
 xcode-27 runner image with the Xcode 27.1 release candidate, so the app is built
-with the iOS 27.1 SDK; signing and the upload still run on the macos-15 image.
+with the iOS 27.1 SDK; signing and the upload still run on the macos-26 image.
 The app's minimum iOS version is whatever the project says.`,
 	RunE: runIOSDeploy,
 }
